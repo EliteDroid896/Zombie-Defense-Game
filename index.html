@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Siege: Zombie Defense</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            background: #000;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden; 
+            touch-action: none; 
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #1a0b2e 0%, #0d0614 65%, #1f240a 65%, #0a0c02 100%);
+        }
+        canvas { position: absolute; top: 0; left: 0; z-index: 1; display: block; }
+        
+        #ui-panel {
+            position: absolute;
+            top: 0; left: 0; width: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            border-bottom: 2px solid #00ffcc;
+            pointer-events: auto;
+        }
+        .top-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .status-bars { display: flex; gap: 10px; flex-wrap: wrap; }
+        .gold-box { 
+            background: #2a1a00; border: 2px solid #ffd700; 
+            padding: 5px 10px; border-radius: 6px;
+            font-size: 16px; font-weight: bold; color: #ffd700; 
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+        .lives-box {
+            background: #2a0000; border: 2px solid #ff3333; 
+            padding: 5px 10px; border-radius: 6px;
+            font-size: 16px; font-weight: bold; color: #ff3333;
+            box-shadow: 0 0 10px rgba(255, 51, 51, 0.5);
+        }
+        
+        .difficulty-select {
+            background: #222; color: #fff; border: 1px solid #00ffcc;
+            padding: 5px; font-size: 14px; outline: none; border-radius: 4px; cursor: pointer;
+        }
+
+        .bottom-ui {
+            display: flex;
+            justify-content: center; /* Butonları ortaladım */
+        }
+
+        #shop { 
+            display: flex; 
+            gap: 6px; 
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
+        .shop-btn {
+            background: #222; border: 2px solid #555; color: #fff;
+            padding: 5px; cursor: pointer; border-radius: 5px;
+            font-size: 12px; text-align: center; transition: 0.2s;
+            flex-grow: 1; min-width: 70px; max-width: 90px;
+        }
+        .shop-btn.active { border-color: #ff0055; background: #441122; box-shadow: 0 0 10px #ff0055; transform: scale(1.05); }
+        .shop-btn span { display: block; font-size: 12px; font-weight: bold; color: #ffd700; margin-top: 2px; }
+        .shop-btn small { display: block; color: #aaa; font-size: 9px; }
+        
+        #game-over-screen {
+            display: none; position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9); z-index: 100;
+            flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        }
+        #game-over-screen h1 { color: #ff3333; font-size: 40px; text-shadow: 0 0 20px #ff0000; margin-bottom: 10px; }
+        #game-over-screen p { font-size: 16px; color: #fff; margin-bottom: 20px; }
+        #restart-btn {
+            background: #00ffcc; color: #000; font-size: 20px; font-weight: bold;
+            padding: 10px 30px; border: none; border-radius: 8px; cursor: pointer;
+            box-shadow: 0 0 15px #00ffcc;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-panel">
+        <div class="top-info">
+            <div class="status-bars">
+                <div class="gold-box" id="gold-display">Gold: 200</div>
+                <div class="lives-box" id="lives-display">Escaped: 0 / 10</div>
+            </div>
+            <div>
+                <select id="difficulty" class="difficulty-select">
+                    <option value="easy">Easy</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="hard">Hard</option>
+                    <option value="impossible" style="color: #ff3333; font-weight: bold;">IMPOSSIBLE</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="bottom-ui">
+            <div id="shop">
+                <div class="shop-btn" onclick="selectItem('laser', this)">Laser<small>Basic</small><span>50 G</span></div>
+                <div class="shop-btn" onclick="selectItem('autoTurret', this)">Auto<small>Fast</small><span>80 G</span></div>
+                <div class="shop-btn" onclick="selectItem('plasma', this)">Plasma<small>DMG</small><span>100 G</span></div>
+                <div class="shop-btn" onclick="selectItem('bazooka', this)">Bazooka<small>Splash</small><span>120 G</span></div>
+                <div class="shop-btn" onclick="selectItem('artillery', this)">Artillery<small>Range</small><span>180 G</span></div>
+                <div class="shop-btn" onclick="selectItem('tank', this)">Tank<small>Block</small><span>250 G</span></div>
+                <div class="shop-btn" onclick="selectItem('woodBarricade', this)">Wood<small>Cheap</small><span>20 G</span></div>
+                <div class="shop-btn" onclick="selectItem('barbedWire', this)">Wire<small>Hurts</small><span>40 G</span></div>
+                <div class="shop-btn" onclick="selectItem('mine', this)">Mine<small>BOOM</small><span>50 G</span></div>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="game-over-screen">
+        <h1>GAME OVER</h1>
+        <p>10 Zombies breached your defenses!</p>
+        <button id="restart-btn" onclick="location.reload()">Restart Game</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const uiPanel = document.getElementById('ui-panel');
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let gold = 1000;
+    let escapedZombies = 0;
+    const MAX_ESCAPES = 10;
+    let isGameOver = false;
+    
+    let selectedItemType = null;
+    let spawnTimer = 0;
+    let frameCount = 0;
+    
+    let entities = []; 
+    let zombies = [];
+    let bullets = [];
+    let explosions = []; 
+    
+    const castleWidth = 60;
+
+    const ITEMS = {
+        laser: { type: 'turret', cost: 50, color: '#00ffcc', range: 200, fireRate: 30, damage: 15, bulletColor: '#00ffcc', bulletSpeed: 7, radius: 15 },
+        autoTurret: { type: 'turret', cost: 80, color: '#38bdf8', range: 180, fireRate: 8, damage: 4, bulletColor: '#e0f2fe', bulletSpeed: 9, radius: 15 },
+        plasma: { type: 'turret', cost: 100, color: '#9900ff', range: 300, fireRate: 50, damage: 35, bulletColor: '#9900ff', bulletSpeed: 5, radius: 18 },
+        bazooka: { type: 'turret', cost: 120, color: '#ffcc00', range: 350, fireRate: 80, damage: 50, bulletColor: '#ff3300', bulletSpeed: 4, radius: 20, splash: 60 },
+        artillery: { type: 'turret', cost: 180, color: '#f97316', range: 800, fireRate: 150, damage: 100, bulletColor: '#ea580c', bulletSpeed: 3, radius: 22, splash: 100 },
+        tank: { type: 'hybrid', cost: 250, color: '#3f6212', hp: 600, maxHp: 600, range: 300, fireRate: 60, damage: 40, bulletColor: '#fde047', bulletSpeed: 6, radius: 25 },
+        woodBarricade: { type: 'barricade', cost: 20, color: '#8b4513', hp: 300, maxHp: 300, reflectDamage: 0, radius: 18 },
+        barbedWire: { type: 'barricade', cost: 40, color: '#52525b', hp: 150, maxHp: 150, reflectDamage: 1.5, radius: 18 },
+        mine: { type: 'trap', cost: 50, color: '#ef4444', radius: 12, splash: 90, damage: 300 }
+    };
+
+    const ZOMBIE_TYPES = {
+        small: { hp: 30, speed: 1.2, color: '#84cc16', reward: 10, size: 12, dmg: 1 },
+        normal: { hp: 70, speed: 0.8, color: '#4d7c0f', reward: 15, size: 16, dmg: 2 },
+        fast: { hp: 45, speed: 1.8, color: '#b91c1c', reward: 20, size: 14, dmg: 1.5 },
+        heavy: { hp: 250, speed: 0.4, color: '#1e3a8a', reward: 40, size: 24, dmg: 5 },
+        boss: { hp: 800, speed: 0.25, color: '#4c1d95', reward: 120, size: 35, dmg: 10 }
+    };
+
+    function updateUI() {
+        document.getElementById('gold-display').innerText = `Gold: ${gold}`;
+        document.getElementById('lives-display').innerText = `Escaped: ${escapedZombies} / ${MAX_ESCAPES}`;
+    }
+
+    function selectItem(type, element) {
+        document.querySelectorAll('.shop-btn').forEach(btn => btn.classList.remove('active'));
+        if (selectedItemType === type) selectedItemType = null;
+        else { selectedItemType = type; element.classList.add('active'); }
+    }
+
+    // TIKLAMA VE DOKUNMA (TOUCH) SORUNUNU ÇÖZEN YENİ SİSTEM
+    function handlePlacement(e) {
+        if (isGameOver || !selectedItemType) return;
+        
+        // Touch (Mobil) ve Mouse (PC) koordinatlarını ayarla
+        let clientX, clientY;
+        if (e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX;
+            clientY = e.touches[0].clientY;
+        } else {
+            clientX = e.clientX;
+            clientY = e.clientY;
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = clientX - rect.left;
+        const mouseY = clientY - rect.top;
+        const uiHeight = uiPanel.offsetHeight;
+
+        // UI paneline veya kalenin içine tıklanmadığından emin ol
+        if (mouseY > uiHeight && mouseX > castleWidth) {
+            let itemDef = ITEMS[selectedItemType];
+            
+            if (gold >= itemDef.cost) {
+                // Üst üste binme (Overlap) kontrolü
+                let overlap = entities.some(ent => Math.hypot(ent.x - mouseX, ent.y - mouseY) < (ent.radius + itemDef.radius));
+                
+                if (!overlap) {
+                    gold -= itemDef.cost;
+                    updateUI();
+                    
+                    entities.push({
+                        x: mouseX, y: mouseY,
+                        itemType: selectedItemType,
+                        ...itemDef,
+                        cooldown: 0
+                    });
+                }
+            }
+        }
+    }
+
+    // Hem mousedown hem de mobil touchstart eventlerini dinliyoruz
+    canvas.addEventListener('mousedown', handlePlacement);
+    canvas.addEventListener('touchstart', (e) => {
+        // e.preventDefault(); mobilde kaydırmayı engeller ama tıklamayı netleştirir
+        handlePlacement(e);
+    }, { passive: false });
+
+    function spawnZombie() {
+        let diff = document.getElementById('difficulty').value;
+        let pool = [];
+        let intervalLimit = 120;
+
+        if (diff === 'easy') { pool = [ZOMBIE_TYPES.small, ZOMBIE_TYPES.small, ZOMBIE_TYPES.normal]; intervalLimit = 150; } 
+        else if (diff === 'normal') { pool = [ZOMBIE_TYPES.small, ZOMBIE_TYPES.normal, ZOMBIE_TYPES.fast, ZOMBIE_TYPES.heavy]; intervalLimit = 100; } 
+        else if (diff === 'hard') { pool = [ZOMBIE_TYPES.normal, ZOMBIE_TYPES.fast, ZOMBIE_TYPES.heavy, ZOMBIE_TYPES.boss]; intervalLimit = 60; } 
+        else if (diff === 'impossible') { pool = [ZOMBIE_TYPES.fast, ZOMBIE_TYPES.heavy, ZOMBIE_TYPES.heavy, ZOMBIE_TYPES.boss]; intervalLimit = 20; }
+
+        intervalLimit = Math.max(10, intervalLimit - Math.floor(frameCount / 800));
+
+        if (spawnTimer >= intervalLimit) {
+            let chosen = pool[Math.floor(Math.random() * pool.length)];
+            let uiHeight = uiPanel.offsetHeight;
+            
+            zombies.push({
+                x: canvas.width + 40,
+                y: Math.random() * (canvas.height - uiHeight - 60) + uiHeight + 30, 
+                maxHp: chosen.hp, 
+                ...chosen
+            });
+            
+            if(diff === 'impossible' && Math.random() > 0.5) {
+                let extra = pool[Math.floor(Math.random() * pool.length)];
+                zombies.push({
+                    x: canvas.width + 60,
+                    y: Math.random() * (canvas.height - uiHeight - 60) + uiHeight + 30, 
+                    maxHp: extra.hp,
+                    ...extra
+                });
+            }
+            spawnTimer = 0;
+        }
+    }
+
+    function triggerExplosion(x, y, radius, damage) {
+        explosions.push({ x: x, y: y, radius: radius, life: 15 });
+        zombies.forEach(z => {
+            if (Math.hypot(z.x - x, z.y - y) <= radius + z.size) {
+                z.hp -= damage;
+            }
+        });
+    }
+
+    function triggerGameOver() {
+        isGameOver = true;
+        document.getElementById('game-over-screen').style.display = 'flex';
+    }
+
+    function update() {
+        if (isGameOver) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        frameCount++;
+
+        let uiHeight = uiPanel.offsetHeight;
+
+        ctx.fillStyle = '#111406'; 
+        ctx.fillRect(0, canvas.height * 0.6, canvas.width, canvas.height * 0.4); 
+
+        ctx.fillStyle = '#1a0505';
+        ctx.fillRect(0, uiHeight, castleWidth, canvas.height - uiHeight);
+        ctx.strokeStyle = '#ff3333';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(castleWidth, uiHeight);
+        ctx.lineTo(castleWidth, canvas.height);
+        ctx.stroke();
+
+        spawnTimer++;
+        spawnZombie();
+
+        for (let i = zombies.length - 1; i >= 0; i--) {
+            let z = zombies[i];
+            let isBlocked = false;
+
+            for (let j = entities.length - 1; j >= 0; j--) {
+                let ent = entities[j];
+                
+                if (Math.hypot(z.x - ent.x, z.y - ent.y) < z.size + ent.radius) {
+                    if (ent.type === 'trap') {
+                        triggerExplosion(ent.x, ent.y, ent.splash, ent.damage);
+                        entities.splice(j, 1);
+                    } 
+                    else if (ent.type === 'barricade' || ent.type === 'hybrid') {
+                        isBlocked = true;
+                        if (frameCount % 30 === 0) { 
+                            ent.hp -= z.dmg;
+                            if (ent.reflectDamage > 0) z.hp -= ent.reflectDamage; 
+                        }
+                    }
+                }
+            }
+
+            if (!isBlocked) z.x -= z.speed;
+
+            if (z.x - z.size <= castleWidth) {
+                escapedZombies++;
+                zombies.splice(i, 1);
+                updateUI();
+                if (escapedZombies >= MAX_ESCAPES) triggerGameOver();
+                continue;
+            }
+
+            if (z.hp <= 0) {
+                gold += z.reward;
+                updateUI();
+                zombies.splice(i, 1);
+                continue;
+            }
+
+            ctx.fillStyle = z.color;
+            ctx.beginPath(); ctx.arc(z.x, z.y, z.size, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ff0000'; ctx.fillRect(z.x - z.size/2, z.y - 4, 4, 4);
+            
+            ctx.fillStyle = 'red';
+            ctx.fillRect(z.x - z.size, z.y - z.size - 8, z.size * 2, 4);
+            ctx.fillStyle = '#00ffcc';
+            ctx.fillRect(z.x - z.size, z.y - z.size - 8, (z.size * 2) * Math.max(0, z.hp / z.maxHp), 4);
+        }
+
+        for (let i = entities.length - 1; i >= 0; i--) {
+            let ent = entities[i];
+            
+            if ((ent.type === 'barricade' || ent.type === 'hybrid') && ent.hp <= 0) {
+                entities.splice(i, 1);
+                continue;
+            }
+
+            ctx.save();
+            ctx.translate(ent.x, ent.y);
+            
+            if (ent.type === 'trap') {
+                ctx.fillStyle = ent.color;
+                ctx.beginPath(); ctx.arc(0, 0, ent.radius, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+            } else if (ent.itemType === 'woodBarricade') {
+                ctx.fillStyle = ent.color; ctx.fillRect(-12, -20, 24, 40);
+                ctx.strokeStyle = '#3e1f08'; ctx.lineWidth = 2; ctx.strokeRect(-12, -20, 24, 40);
+            } else if (ent.itemType === 'barbedWire') {
+                ctx.strokeStyle = ent.color; ctx.lineWidth = 3; ctx.beginPath();
+                ctx.moveTo(-15, -15); ctx.lineTo(15, 15); ctx.moveTo(15, -15); ctx.lineTo(-15, 15); ctx.stroke();
+            } else if (ent.type === 'hybrid') {
+                ctx.fillStyle = ent.color; ctx.fillRect(-15, -12, 30, 24); 
+                ctx.fillStyle = '#111'; ctx.fillRect(0, -3, 25, 6); 
+            } else {
+                ctx.fillStyle = ent.color; ctx.beginPath(); ctx.arc(0, 0, ent.radius, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+            }
+            
+            ctx.restore();
+
+            if (ent.type === 'barricade' || ent.type === 'hybrid') {
+                ctx.fillStyle = 'red'; ctx.fillRect(ent.x - 12, ent.y - ent.radius - 10, 24, 4);
+                ctx.fillStyle = '#22c55e'; ctx.fillRect(ent.x - 12, ent.y - ent.radius - 10, 24 * (ent.hp / ent.maxHp), 4);
+            }
+
+            if (ent.type === 'turret' || ent.type === 'hybrid') {
+                if (ent.cooldown > 0) ent.cooldown--;
+
+                let target = null;
+                let minDist = ent.range;
+
+                zombies.forEach(z => {
+                    let dist = Math.hypot(z.x - ent.x, z.y - ent.y);
+                    if (dist < minDist && z.x > ent.x - 30) { minDist = dist; target = z; }
+                });
+
+                if (target && ent.cooldown === 0) {
+                    bullets.push({
+                        x: ent.x, y: ent.y,
+                        targetX: target.x, targetY: target.y,
+                        speed: ent.bulletSpeed, damage: ent.damage,
+                        color: ent.bulletColor, splash: ent.splash,
+                        radius: ent.splash ? 5 : 3
+                    });
+                    ent.cooldown = ent.fireRate;
+                }
+            }
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            let b = bullets[i];
+            let angle = Math.atan2(b.targetY - b.y, b.targetX - b.x);
+            b.x += Math.cos(angle) * b.speed; b.y += Math.sin(angle) * b.speed;
+
+            ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill();
+
+            if (b.x > canvas.width || b.x < 0 || b.y > canvas.height || b.y < 0) { bullets.splice(i, 1); continue; }
+
+            for (let j = zombies.length - 1; j >= 0; j--) {
+                let z = zombies[j];
+                if (Math.hypot(z.x - b.x, z.y - b.y) < z.size + b.radius) {
+                    if (b.splash) triggerExplosion(b.x, b.y, b.splash, b.damage);
+                    else z.hp -= b.damage;
+                    bullets.splice(i, 1); break;
+                }
+            }
+        }
+
+        for (let i = explosions.length - 1; i >= 0; i--) {
+            let exp = explosions[i];
+            ctx.beginPath(); ctx.fillStyle = `rgba(255, 60, 0, ${exp.life / 15})`;
+            ctx.arc(exp.x, exp.y, exp.radius, 0, Math.PI * 2); ctx.fill();
+            exp.life--; if (exp.life <= 0) explosions.splice(i, 1);
+        }
+
+        if (!isGameOver) requestAnimationFrame(update);
+    }
+
+    update();
+</script>
+</body>
+</html>
